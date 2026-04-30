@@ -1,0 +1,1281 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="给虚拟商品、AI账号、闲鱼小店卖家使用的售后退款、批量进货和利润定价计算器。纯本地运行，不上传数据。">
+  <title>虚拟商品小账本</title>
+  <script>
+    (function () {
+      const theme = localStorage.getItem("vpc_theme") || "light";
+      document.documentElement.setAttribute("data-theme", theme);
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #f7f7f4;
+      --surface: #ffffff;
+      --surface-2: #f0f2ee;
+      --text: #202123;
+      --muted: #68706b;
+      --line: #dde2dc;
+      --primary: #10a37f;
+      --primary-2: #0c7a61;
+      --primary-soft: #e6f5ef;
+      --blue: #2563eb;
+      --blue-soft: #e8f0ff;
+      --amber: #b45f06;
+      --amber-soft: #fff3df;
+      --danger: #b42318;
+      --danger-soft: #fee8e6;
+      --shadow: 0 18px 44px rgba(32, 33, 35, 0.08);
+      --radius: 10px;
+      color-scheme: light;
+    }
+
+    [data-theme="dark"] {
+      --bg: #1f201d;
+      --surface: #2b2c28;
+      --surface-2: #252621;
+      --text: #ececec;
+      --muted: #b8bbb3;
+      --line: #454840;
+      --primary: #26c99d;
+      --primary-2: #4addb7;
+      --primary-soft: #123f34;
+      --blue: #8ab4ff;
+      --blue-soft: #263a5f;
+      --amber: #f5b15e;
+      --amber-soft: #4a321e;
+      --danger: #ff8a80;
+      --danger-soft: #4a2424;
+      --shadow: 0 18px 44px rgba(0, 0, 0, 0.26);
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      background: var(--bg);
+      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", Arial, sans-serif;
+      letter-spacing: 0;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+    }
+
+    .app {
+      width: min(1120px, calc(100% - 28px));
+      margin: 0 auto;
+      padding: 24px 0 36px;
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 18px;
+      align-items: start;
+      margin-bottom: 18px;
+    }
+
+    .brand h1 {
+      margin: 0 0 7px;
+      font-size: clamp(30px, 5vw, 52px);
+      line-height: 1.05;
+      letter-spacing: 0;
+    }
+
+    .brand p {
+      margin: 0;
+      max-width: 720px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    .top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 5px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      margin-bottom: 14px;
+    }
+
+    .tab {
+      min-height: 52px;
+      color: var(--muted);
+      background: transparent;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 16px;
+    }
+
+    .tab.active {
+      color: var(--text);
+      background: var(--surface);
+      box-shadow: 0 1px 10px rgba(32, 33, 35, 0.08);
+    }
+
+    .panel {
+      display: none;
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    .result {
+      padding: 22px;
+      background: var(--primary-soft);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .result.purchase {
+      background: var(--amber-soft);
+    }
+
+    .result.profit {
+      background: var(--blue-soft);
+    }
+
+    .label {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 7px;
+    }
+
+    .money {
+      color: var(--primary-2);
+      font-size: clamp(42px, 9vw, 76px);
+      font-weight: 900;
+      line-height: 1;
+      word-break: break-all;
+    }
+
+    .purchase .money {
+      color: var(--amber);
+    }
+
+    .profit .money {
+      color: var(--blue);
+    }
+
+    .formula {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .content {
+      padding: 18px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      min-height: 48px;
+      padding: 11px 12px;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      outline: none;
+    }
+
+    textarea {
+      min-height: 96px;
+      line-height: 1.55;
+      resize: vertical;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(16, 163, 127, 0.18);
+    }
+
+    .quick-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .btn,
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 42px;
+      padding: 9px 13px;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+    }
+
+    .btn:hover,
+    .chip:hover {
+      border-color: var(--primary);
+      transform: translateY(-1px);
+    }
+
+    .btn.primary {
+      color: #ffffff;
+      background: var(--primary);
+      border-color: var(--primary);
+      font-weight: 800;
+    }
+
+    .btn.primary:hover {
+      background: var(--primary-2);
+      border-color: var(--primary-2);
+    }
+
+    .btn.danger {
+      color: var(--danger);
+      background: var(--danger-soft);
+    }
+
+    .btn.small,
+    .chip {
+      min-height: 34px;
+      padding: 7px 10px;
+      font-size: 13px;
+    }
+
+    .mini-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .mini {
+      min-width: 0;
+      padding: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .mini span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+
+    .mini strong {
+      display: block;
+      font-size: 19px;
+      word-break: break-all;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .toolbar {
+      margin: 12px 0;
+    }
+
+    .toolbar-label {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .purchase-list {
+      display: grid;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .purchase-item {
+      display: grid;
+      grid-template-columns: minmax(150px, 1.5fr) minmax(82px, 0.8fr) minmax(72px, 0.7fr) minmax(96px, 0.8fr) minmax(82px, 0.8fr) minmax(96px, 0.8fr) auto;
+      gap: 8px;
+      align-items: end;
+      padding: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .purchase-item .field {
+      gap: 5px;
+    }
+
+    .purchase-item input {
+      min-height: 42px;
+      background: var(--surface);
+    }
+
+    .line-total {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+      padding-bottom: 4px;
+    }
+
+    .line-total span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .line-total strong {
+      font-size: 17px;
+      word-break: break-all;
+    }
+
+    .records {
+      margin-top: 14px;
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+    }
+
+    .records-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .records-head h2 {
+      margin: 0;
+      font-size: 17px;
+    }
+
+    .record-list {
+      display: grid;
+      gap: 8px;
+      padding: 12px;
+    }
+
+    .empty {
+      color: var(--muted);
+      padding: 10px 2px;
+    }
+
+    .record {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      padding: 10px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .record-title {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 4px;
+      font-weight: 800;
+      word-break: break-word;
+    }
+
+    .tag {
+      min-height: 23px;
+      padding: 1px 8px;
+      color: var(--primary-2);
+      background: var(--primary-soft);
+      border-radius: 999px;
+      font-size: 12px;
+    }
+
+    .tag.purchase {
+      color: var(--amber);
+      background: var(--amber-soft);
+    }
+
+    .tag.profit {
+      color: var(--blue);
+      background: var(--blue-soft);
+    }
+
+    .record p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre-line;
+      word-break: break-word;
+    }
+
+    .record-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 20;
+      max-width: min(360px, calc(100% - 36px));
+      padding: 12px 14px;
+      color: #ffffff;
+      background: rgba(32, 33, 35, 0.94);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    [data-theme="dark"] .toast {
+      color: #202123;
+      background: rgba(236, 236, 236, 0.96);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 760px) {
+      .app {
+        width: min(100% - 20px, 1120px);
+        padding-top: 16px;
+      }
+
+      .topbar {
+        grid-template-columns: 1fr;
+      }
+
+      .top-actions {
+        justify-content: flex-start;
+      }
+
+      .tabs,
+      .grid,
+      .mini-grid,
+      .actions {
+        grid-template-columns: 1fr;
+      }
+
+      .purchase-item {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .purchase-item .field:first-child,
+      .line-total {
+        grid-column: 1 / -1;
+      }
+
+      .record {
+        grid-template-columns: 1fr;
+      }
+
+      .record-actions {
+        justify-content: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1>虚拟商品小账本</h1>
+        <p>给 AI 账号、会员充值、卡密、虚拟资料、闲鱼小店和互联网小生意用的轻量计算器。退款、进货、利润，打开就算，数据只保存在本机浏览器。</p>
+      </div>
+      <div class="top-actions">
+        <button class="btn small" type="button" id="themeBtn">夜间模式</button>
+        <button class="btn small" type="button" id="exampleBtn">填入示例</button>
+        <button class="btn small danger" type="button" id="clearBtn">清空输入</button>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="计算器切换">
+      <button class="tab active" type="button" data-tool="refund">售后退款</button>
+      <button class="tab" type="button" data-tool="purchase">批量进货</button>
+      <button class="tab" type="button" data-tool="profit">利润定价</button>
+    </nav>
+
+    <main>
+      <section class="panel active" id="refundPanel" aria-labelledby="refundTitle">
+        <div class="result">
+          <div class="label" id="refundTitle">建议退款</div>
+          <div class="money" id="refundAmount">￥0.00</div>
+          <div class="formula" id="refundFormula">-</div>
+        </div>
+
+        <div class="content">
+          <div class="grid">
+            <div class="field full">
+              <label for="refundName">商品 / 订单备注</label>
+              <input id="refundName" type="text" autocomplete="off" value="AI 会员月卡" placeholder="如 ChatGPT 月卡、资料包、卡密">
+            </div>
+
+            <div class="field">
+              <label for="refundPrice">买家实付金额</label>
+              <input id="refundPrice" type="text" inputmode="decimal" autocomplete="off" value="35.9" placeholder="35.9">
+            </div>
+
+            <div class="field">
+              <label for="refundDays">套餐总天数</label>
+              <input id="refundDays" type="text" inputmode="decimal" autocomplete="off" value="30" placeholder="30">
+              <div class="quick-row">
+                <button class="chip js-days" type="button" data-days="7">7天</button>
+                <button class="chip js-days" type="button" data-days="30">30天</button>
+                <button class="chip js-days" type="button" data-days="90">90天</button>
+                <button class="chip js-days" type="button" data-days="365">365天</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="refundUsed">已使用天数</label>
+              <input id="refundUsed" type="text" inputmode="decimal" autocomplete="off" value="9" placeholder="9">
+            </div>
+
+            <div class="field">
+              <label for="refundRemain">剩余天数</label>
+              <input id="refundRemain" type="text" inputmode="decimal" autocomplete="off" value="21" placeholder="21">
+            </div>
+
+            <div class="field full">
+              <label for="refundRound">金额取法</label>
+              <select id="refundRound">
+                <option value="cents">精确到分</option>
+                <option value="yuanRound">四舍五入到元</option>
+                <option value="yuanFloor">只退整数元</option>
+                <option value="floorCents">少退到分</option>
+                <option value="ceilCents">多退到分</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="mini-grid">
+            <div class="mini"><span>每天成本</span><strong id="dailyAmount">￥0.00</strong></div>
+            <div class="mini"><span>已使用扣款</span><strong id="usedAmount">￥0.00</strong></div>
+            <div class="mini"><span>剩余天数</span><strong id="remainDaysText">0天</strong></div>
+          </div>
+
+          <div class="field full" style="margin-top: 14px;">
+            <label for="refundText">可复制给买家的说明</label>
+            <textarea id="refundText" readonly></textarea>
+          </div>
+
+          <div class="actions">
+            <button class="btn primary" type="button" id="copyRefundBtn">复制说明</button>
+            <button class="btn" type="button" id="saveRefundBtn">保存记录</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="purchasePanel" aria-labelledby="purchaseTitle">
+        <div class="result purchase">
+          <div class="label" id="purchaseTitle">整单进货成本</div>
+          <div class="money" id="purchaseTotal">￥0.00</div>
+          <div class="formula" id="purchaseFormula">-</div>
+        </div>
+
+        <div class="content">
+          <div class="grid">
+            <div class="field full">
+              <label for="supplierName">供货商 / 采购备注</label>
+              <input id="supplierName" type="text" autocomplete="off" placeholder="如 某供货商、某平台、某批卡密">
+            </div>
+            <div class="field full">
+              <label for="purchaseRound">金额取法</label>
+              <select id="purchaseRound">
+                <option value="cents">精确到分</option>
+                <option value="yuanRound">四舍五入到元</option>
+                <option value="yuanFloor">只算整数元</option>
+                <option value="floorCents">少算到分</option>
+                <option value="ceilCents">多算到分</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="quick-row toolbar">
+            <button class="btn primary" type="button" id="addPurchaseItemBtn">加一种货</button>
+            <span class="toolbar-label">统一折扣</span>
+            <button class="chip js-discount-all" type="button" data-discount="1">原价</button>
+            <button class="chip js-discount-all" type="button" data-discount="0.9">九折</button>
+            <button class="chip js-discount-all" type="button" data-discount="0.8">八折</button>
+            <button class="chip js-discount-all" type="button" data-discount="0.7">七折</button>
+            <button class="chip js-discount-all" type="button" data-discount="0.5">五折</button>
+          </div>
+
+          <div class="purchase-list" id="purchaseRows"></div>
+
+          <div class="mini-grid">
+            <div class="mini"><span>平均单个成本</span><strong id="avgCost">￥0.00</strong></div>
+            <div class="mini"><span>折扣节省</span><strong id="savedCost">￥0.00</strong></div>
+            <div class="mini"><span>品种 / 数量</span><strong id="purchaseCount">0种 / 0件</strong></div>
+          </div>
+
+          <div class="field full" style="margin-top: 14px;">
+            <label for="purchaseText">采购记录</label>
+            <textarea id="purchaseText" readonly></textarea>
+          </div>
+
+          <div class="actions">
+            <button class="btn primary" type="button" id="copyPurchaseBtn">复制记录</button>
+            <button class="btn" type="button" id="savePurchaseBtn">保存记录</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="profitPanel" aria-labelledby="profitTitle">
+        <div class="result profit">
+          <div class="label" id="profitTitle">预计利润</div>
+          <div class="money" id="profitAmount">￥0.00</div>
+          <div class="formula" id="profitFormula">-</div>
+        </div>
+
+        <div class="content">
+          <div class="grid">
+            <div class="field full">
+              <label for="profitName">商品 / 方案</label>
+              <input id="profitName" type="text" autocomplete="off" placeholder="如 AI账号月卡、资料包、软件卡密">
+            </div>
+
+            <div class="field">
+              <label for="sellPrice">卖价</label>
+              <input id="sellPrice" type="text" inputmode="decimal" autocomplete="off" placeholder="39.9">
+            </div>
+
+            <div class="field">
+              <label for="costPrice">成本</label>
+              <input id="costPrice" type="text" inputmode="decimal" autocomplete="off" placeholder="20">
+            </div>
+
+            <div class="field">
+              <label for="platformRate">平台手续费</label>
+              <input id="platformRate" type="text" inputmode="decimal" autocomplete="off" value="0%" placeholder="如 5% / 0.05">
+            </div>
+
+            <div class="field">
+              <label for="otherFee">其他费用</label>
+              <input id="otherFee" type="text" inputmode="decimal" autocomplete="off" placeholder="0">
+            </div>
+
+            <div class="field full">
+              <label for="targetMargin">目标利润率</label>
+              <input id="targetMargin" type="text" inputmode="decimal" autocomplete="off" value="30%" placeholder="如 30% / 0.3">
+            </div>
+          </div>
+
+          <div class="mini-grid">
+            <div class="mini"><span>利润率</span><strong id="marginText">0%</strong></div>
+            <div class="mini"><span>到手收入</span><strong id="netRevenue">￥0.00</strong></div>
+            <div class="mini"><span>目标卖价</span><strong id="targetPrice">￥0.00</strong></div>
+          </div>
+
+          <div class="field full" style="margin-top: 14px;">
+            <label for="profitText">利润记录</label>
+            <textarea id="profitText" readonly></textarea>
+          </div>
+
+          <div class="actions">
+            <button class="btn primary" type="button" id="copyProfitBtn">复制记录</button>
+            <button class="btn" type="button" id="saveProfitBtn">保存记录</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <section class="records" aria-labelledby="recordsTitle">
+      <div class="records-head">
+        <h2 id="recordsTitle">本机最近记录</h2>
+        <button class="btn small danger" type="button" id="clearRecordsBtn">清空记录</button>
+      </div>
+      <div class="record-list" id="recordList"></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const STORAGE_KEY = "vpc_records_v1";
+    const THEME_KEY = "vpc_theme";
+    const TOOL_KEY = "vpc_active_tool";
+    const $ = (selector) => document.querySelector(selector);
+    const $$ = (selector) => Array.from(document.querySelectorAll(selector));
+
+    const el = {
+      themeBtn: $("#themeBtn"),
+      exampleBtn: $("#exampleBtn"),
+      clearBtn: $("#clearBtn"),
+      toast: $("#toast"),
+      refundName: $("#refundName"),
+      refundPrice: $("#refundPrice"),
+      refundDays: $("#refundDays"),
+      refundUsed: $("#refundUsed"),
+      refundRemain: $("#refundRemain"),
+      refundRound: $("#refundRound"),
+      refundAmount: $("#refundAmount"),
+      refundFormula: $("#refundFormula"),
+      dailyAmount: $("#dailyAmount"),
+      usedAmount: $("#usedAmount"),
+      remainDaysText: $("#remainDaysText"),
+      refundText: $("#refundText"),
+      supplierName: $("#supplierName"),
+      purchaseRound: $("#purchaseRound"),
+      purchaseRows: $("#purchaseRows"),
+      addPurchaseItemBtn: $("#addPurchaseItemBtn"),
+      purchaseTotal: $("#purchaseTotal"),
+      purchaseFormula: $("#purchaseFormula"),
+      avgCost: $("#avgCost"),
+      savedCost: $("#savedCost"),
+      purchaseCount: $("#purchaseCount"),
+      purchaseText: $("#purchaseText"),
+      profitName: $("#profitName"),
+      sellPrice: $("#sellPrice"),
+      costPrice: $("#costPrice"),
+      platformRate: $("#platformRate"),
+      otherFee: $("#otherFee"),
+      targetMargin: $("#targetMargin"),
+      profitAmount: $("#profitAmount"),
+      profitFormula: $("#profitFormula"),
+      marginText: $("#marginText"),
+      netRevenue: $("#netRevenue"),
+      targetPrice: $("#targetPrice"),
+      profitText: $("#profitText"),
+      recordList: $("#recordList")
+    };
+
+    let lastRefundInput = "used";
+    let currentRefund = null;
+    let currentPurchase = null;
+    let currentProfit = null;
+    let toastTimer = null;
+
+    function normalize(value) {
+      return String(value ?? "")
+        .replace(/[０-９]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 65248))
+        .replace(/．/g, ".")
+        .replace(/，/g, ",")
+        .trim();
+    }
+
+    function number(value) {
+      const text = normalize(value).replace(/,/g, "").replace(/[元天个件\s]/g, "");
+      const match = text.match(/-?\d+(\.\d+)?/);
+      const parsed = match ? Number(match[0]) : 0;
+      return Number.isFinite(parsed) ? parsed : 0;
+    }
+
+    function clamp(value, min, max) {
+      if (!Number.isFinite(value)) return min;
+      return Math.min(Math.max(value, min), max);
+    }
+
+    function chineseDiscount(text) {
+      const clean = normalize(text).replace(/[折扣\s]/g, "").replace(/价/g, "");
+      if (!clean) return null;
+      if (clean === "半") return 5;
+      const map = { "零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9 };
+      if (clean.includes("点")) {
+        const parts = clean.split("点");
+        const head = map[parts[0]];
+        const tail = (parts[1] || "").split("").map((char) => map[char]).join("");
+        if (head !== undefined && tail && !tail.includes("undefined")) return Number(`${head}.${tail}`);
+      }
+      if (clean.length === 1 && map[clean] !== undefined) return map[clean];
+      if (clean.length === 2 && map[clean[0]] !== undefined && map[clean[1]] !== undefined) return Number(`${map[clean[0]]}.${map[clean[1]]}`);
+      return null;
+    }
+
+    function rate(value, defaultValue = 0) {
+      const raw = normalize(value);
+      if (!raw) return defaultValue;
+      const parsed = number(raw);
+      if (raw.includes("%") || raw.includes("％")) return clamp(parsed / 100, 0, 1);
+      if (parsed > 1) return clamp(parsed / 100, 0, 1);
+      return clamp(parsed, 0, 1);
+    }
+
+    function discountRate(value) {
+      const raw = normalize(value);
+      if (!raw) return 1;
+      if (raw.includes("半价")) return 0.5;
+      const zh = chineseDiscount(raw);
+      if (zh !== null) return clamp(zh / 10, 0, 1);
+      const parsed = number(raw);
+      if (raw.includes("%") || raw.includes("％")) return clamp(parsed / 100, 0, 1);
+      if (raw.includes("折")) return clamp(parsed / 10, 0, 1);
+      if (parsed > 10) return clamp(parsed / 100, 0, 1);
+      if (parsed > 1) return clamp(parsed / 10, 0, 1);
+      return clamp(parsed, 0, 1);
+    }
+
+    function round(value, mode) {
+      const safe = Number.isFinite(value) ? value : 0;
+      if (mode === "floorCents") return Math.floor(safe * 100) / 100;
+      if (mode === "ceilCents") return Math.ceil(safe * 100) / 100;
+      if (mode === "yuanRound") return Math.round(safe);
+      if (mode === "yuanFloor") return Math.floor(safe);
+      return Math.round(safe * 100) / 100;
+    }
+
+    function money(value, mode = "cents") {
+      const decimals = mode.includes("yuan") ? 0 : 2;
+      return `￥${round(value, mode).toFixed(decimals)}`;
+    }
+
+    function plainMoney(value, mode = "cents") {
+      const decimals = mode.includes("yuan") ? 0 : 2;
+      return round(value, mode).toFixed(decimals);
+    }
+
+    function nice(value) {
+      if (!Number.isFinite(value)) return "0";
+      if (Math.abs(value - Math.round(value)) < 0.000001) return String(Math.round(value));
+      return value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+    }
+
+    function percent(value) {
+      return `${nice(value * 100)}%`;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function escapeAttribute(value) {
+      return escapeHtml(value);
+    }
+
+    function showToast(text) {
+      el.toast.textContent = text;
+      el.toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.toast.classList.remove("show"), 1700);
+    }
+
+    function updateThemeButton() {
+      const theme = document.documentElement.getAttribute("data-theme") || "light";
+      el.themeBtn.textContent = theme === "dark" ? "日间模式" : "夜间模式";
+    }
+
+    function setTool(tool) {
+      const active = ["refund", "purchase", "profit"].includes(tool) ? tool : "refund";
+      $$(".tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.tool === active));
+      $("#refundPanel").classList.toggle("active", active === "refund");
+      $("#purchasePanel").classList.toggle("active", active === "purchase");
+      $("#profitPanel").classList.toggle("active", active === "profit");
+      localStorage.setItem(TOOL_KEY, active);
+    }
+
+    function updateRefund() {
+      const price = Math.max(number(el.refundPrice.value), 0);
+      const days = Math.max(number(el.refundDays.value), 0);
+      const mode = el.refundRound.value;
+      let used = Math.max(number(el.refundUsed.value), 0);
+      let remain = Math.max(number(el.refundRemain.value), 0);
+
+      if (days > 0) {
+        if (lastRefundInput === "remain") {
+          remain = clamp(remain, 0, days);
+          used = days - remain;
+          if (document.activeElement !== el.refundUsed) el.refundUsed.value = nice(used);
+        } else {
+          used = clamp(used, 0, days);
+          remain = days - used;
+          if (document.activeElement !== el.refundRemain) el.refundRemain.value = nice(remain);
+        }
+      } else {
+        used = 0;
+        remain = 0;
+      }
+
+      const daily = days > 0 ? price / days : 0;
+      const refund = daily * remain;
+      const usedCost = price - refund;
+      const title = el.refundName.value.trim() || "订单";
+      const refundText = plainMoney(refund, mode);
+      const usedText = plainMoney(usedCost, mode);
+
+      el.refundAmount.textContent = money(refund, mode);
+      el.dailyAmount.textContent = money(daily);
+      el.usedAmount.textContent = money(usedCost, mode);
+      el.remainDaysText.textContent = `${nice(remain)}天`;
+      el.refundFormula.textContent = `${nice(price)} ÷ ${nice(days)} × ${nice(remain)} = ${refundText}`;
+      el.refundText.value = `${title}按实付${nice(price)}元 / ${nice(days)}天 × 剩余${nice(remain)}天计算，建议退款${refundText}元。已使用${nice(used)}天，已使用金额${usedText}元。`;
+
+      currentRefund = { type: "refund", title, amount: `${refundText}元`, detail: el.refundText.value, formula: el.refundFormula.textContent };
+    }
+
+    function purchaseItemHtml(item = {}) {
+      return `
+        <div class="purchase-item">
+          <div class="field"><label>商品</label><input class="js-item-name" type="text" autocomplete="off" value="${escapeAttribute(item.name || "")}" placeholder="AI会员 / 卡密"></div>
+          <div class="field"><label>单价</label><input class="js-item-unit" type="text" inputmode="decimal" autocomplete="off" value="${escapeAttribute(item.unit || "")}" placeholder="20"></div>
+          <div class="field"><label>数量</label><input class="js-item-qty" type="text" inputmode="decimal" autocomplete="off" value="${escapeAttribute(item.qty || "")}" placeholder="10"></div>
+          <div class="field"><label>折扣</label><input class="js-item-discount" type="text" inputmode="decimal" autocomplete="off" value="${escapeAttribute(item.discount || "1")}" placeholder="七折"></div>
+          <div class="field"><label>其他费</label><input class="js-item-extra" type="text" inputmode="decimal" autocomplete="off" value="${escapeAttribute(item.extra || "")}" placeholder="0"></div>
+          <div class="line-total"><span>小计</span><strong class="js-line-total">￥0.00</strong></div>
+          <button class="btn small danger js-remove-item" type="button">删</button>
+        </div>
+      `;
+    }
+
+    function addPurchaseItem(item = {}, shouldUpdate = true) {
+      el.purchaseRows.insertAdjacentHTML("beforeend", purchaseItemHtml(item));
+      if (shouldUpdate) updatePurchase();
+    }
+
+    function purchaseRowElements() {
+      return Array.from(el.purchaseRows.querySelectorAll(".purchase-item"));
+    }
+
+    function readPurchaseItems() {
+      return purchaseRowElements().map((row, index) => {
+        const name = row.querySelector(".js-item-name").value.trim() || `商品${index + 1}`;
+        const unit = Math.max(number(row.querySelector(".js-item-unit").value), 0);
+        const qty = Math.max(number(row.querySelector(".js-item-qty").value), 0);
+        const itemRate = discountRate(row.querySelector(".js-item-discount").value);
+        const extra = Math.max(number(row.querySelector(".js-item-extra").value), 0);
+        const before = unit * qty;
+        const discounted = before * itemRate;
+        const total = discounted + extra;
+        const saved = before - discounted;
+        return { name, unit, qty, rate: itemRate, extra, before, discounted, total, saved, row };
+      });
+    }
+
+    function setAllDiscounts(value) {
+      purchaseRowElements().forEach((row) => {
+        row.querySelector(".js-item-discount").value = value;
+      });
+      updatePurchase();
+      showToast("已套用统一折扣");
+    }
+
+    function updatePurchase() {
+      const mode = el.purchaseRound.value;
+      const items = readPurchaseItems();
+      const total = items.reduce((sum, item) => sum + item.total, 0);
+      const qtyTotal = items.reduce((sum, item) => sum + item.qty, 0);
+      const saved = items.reduce((sum, item) => sum + item.saved, 0);
+      const avg = qtyTotal > 0 ? total / qtyTotal : 0;
+      const supplier = el.supplierName.value.trim() || "采购单";
+      const totalText = plainMoney(total, mode);
+      const avgText = plainMoney(avg, mode);
+      const savedText = plainMoney(saved, mode);
+
+      items.forEach((item) => {
+        item.row.querySelector(".js-line-total").textContent = money(item.total, mode);
+      });
+
+      el.purchaseTotal.textContent = money(total, mode);
+      el.avgCost.textContent = money(avg, mode);
+      el.savedCost.textContent = money(saved, mode);
+      el.purchaseCount.textContent = `${items.length}种 / ${nice(qtyTotal)}件`;
+      el.purchaseFormula.textContent = `${items.length}种货合计 = ${totalText}`;
+
+      const lines = items.map((item, index) => `${index + 1}. ${item.name}：${nice(item.unit)}元 × ${nice(item.qty)} × ${nice(item.rate * 10)}折 + 其他费${nice(item.extra)}元 = ${plainMoney(item.total, mode)}元`);
+      el.purchaseText.value = `${supplier}\n${lines.join("\n")}\n合计：${totalText}元，数量${nice(qtyTotal)}件，平均单个${avgText}元，折扣省下${savedText}元。`;
+
+      currentPurchase = { type: "purchase", title: supplier, amount: `${totalText}元`, detail: el.purchaseText.value, formula: el.purchaseFormula.textContent };
+    }
+
+    function updateProfit() {
+      const sell = Math.max(number(el.sellPrice.value), 0);
+      const cost = Math.max(number(el.costPrice.value), 0);
+      const feeRate = rate(el.platformRate.value, 0);
+      const other = Math.max(number(el.otherFee.value), 0);
+      const target = rate(el.targetMargin.value, 0.3);
+      const platformFee = sell * feeRate;
+      const net = sell - platformFee;
+      const profit = net - cost - other;
+      const margin = sell > 0 ? profit / sell : 0;
+      const targetSell = target < 1 && feeRate < 1 ? (cost + other) / (1 - feeRate - target) : 0;
+      const safeTargetSell = Number.isFinite(targetSell) && targetSell > 0 ? targetSell : 0;
+      const title = el.profitName.value.trim() || "利润方案";
+
+      el.profitAmount.textContent = money(profit);
+      el.netRevenue.textContent = money(net);
+      el.marginText.textContent = percent(margin);
+      el.targetPrice.textContent = safeTargetSell ? money(safeTargetSell) : "不可达";
+      el.profitFormula.textContent = `${nice(sell)} - ${percent(feeRate)}手续费${plainMoney(platformFee)} - 成本${nice(cost)} - 其他${nice(other)} = ${plainMoney(profit)}`;
+      el.profitText.value = `${title}：卖价${nice(sell)}元，成本${nice(cost)}元，平台手续费${percent(feeRate)}，其他费用${nice(other)}元，预计利润${plainMoney(profit)}元，利润率${percent(margin)}；若目标利润率为${percent(target)}，建议卖价约${safeTargetSell ? plainMoney(safeTargetSell) + "元" : "不可达"}。`;
+
+      currentProfit = { type: "profit", title, amount: `${plainMoney(profit)}元`, detail: el.profitText.value, formula: el.profitFormula.textContent };
+    }
+
+    async function copyText(text, message) {
+      const value = String(text || "");
+      if (!value.trim()) {
+        showToast("没有可复制的内容");
+        return;
+      }
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(value);
+        } else {
+          const temp = document.createElement("textarea");
+          temp.value = value;
+          temp.setAttribute("readonly", "");
+          temp.style.position = "fixed";
+          temp.style.left = "-9999px";
+          document.body.appendChild(temp);
+          temp.select();
+          document.execCommand("copy");
+          temp.remove();
+        }
+        showToast(message);
+      } catch (error) {
+        showToast("复制失败，可以手动复制");
+      }
+    }
+
+    function records() {
+      try {
+        const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        return Array.isArray(data) ? data : [];
+      } catch (error) {
+        return [];
+      }
+    }
+
+    function saveRecords(items) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, 40)));
+    }
+
+    function addRecord(record) {
+      const next = [{ id: Date.now(), time: new Date().toLocaleString("zh-CN", { hour12: false }), ...record }, ...records()];
+      saveRecords(next);
+      renderRecords();
+      showToast("已保存");
+    }
+
+    function removeRecord(id) {
+      saveRecords(records().filter((record) => record.id !== id));
+      renderRecords();
+      showToast("已删除");
+    }
+
+    function renderRecords() {
+      const items = records();
+      if (!items.length) {
+        el.recordList.innerHTML = `<div class="empty">还没有记录。</div>`;
+        return;
+      }
+
+      el.recordList.innerHTML = items.map((record) => {
+        const labels = { refund: "退款", purchase: "进货", profit: "利润" };
+        const label = labels[record.type] || "记录";
+        return `
+          <article class="record" data-id="${record.id}">
+            <div>
+              <div class="record-title"><span class="tag ${record.type}">${label}</span><span>${escapeHtml(record.title)}：${escapeHtml(record.amount)}</span></div>
+              <p>${escapeHtml(record.detail)}</p>
+              <p>${escapeHtml(record.time)}｜${escapeHtml(record.formula)}</p>
+            </div>
+            <div class="record-actions">
+              <button class="btn small primary" type="button" data-copy="${record.id}">复制</button>
+              <button class="btn small danger" type="button" data-delete="${record.id}">删除</button>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function fillExample() {
+      el.refundName.value = "AI 会员月卡";
+      el.refundPrice.value = "35.9";
+      el.refundDays.value = "30";
+      el.refundUsed.value = "9";
+      lastRefundInput = "used";
+      el.supplierName.value = "虚拟商品供货商";
+      el.purchaseRows.innerHTML = "";
+      addPurchaseItem({ name: "AI账号月卡", unit: "20", qty: "10", discount: "七折", extra: "" }, false);
+      addPurchaseItem({ name: "软件卡密", unit: "15", qty: "6", discount: "八折", extra: "3" }, false);
+      el.profitName.value = "AI账号月卡";
+      el.sellPrice.value = "39.9";
+      el.costPrice.value = "20";
+      el.platformRate.value = "5%";
+      el.otherFee.value = "0";
+      el.targetMargin.value = "30%";
+      updateRefund();
+      updatePurchase();
+      updateProfit();
+      showToast("已填入示例");
+    }
+
+    function clearInputs() {
+      el.refundName.value = "";
+      el.refundPrice.value = "";
+      el.refundDays.value = "30";
+      el.refundUsed.value = "";
+      el.refundRemain.value = "";
+      el.refundRound.value = "cents";
+      el.supplierName.value = "";
+      el.purchaseRows.innerHTML = "";
+      addPurchaseItem({ discount: "1" }, false);
+      el.purchaseRound.value = "cents";
+      el.profitName.value = "";
+      el.sellPrice.value = "";
+      el.costPrice.value = "";
+      el.platformRate.value = "0%";
+      el.otherFee.value = "";
+      el.targetMargin.value = "30%";
+      lastRefundInput = "used";
+      updateRefund();
+      updatePurchase();
+      updateProfit();
+      showToast("已清空");
+    }
+
+    function bind() {
+      $$(".tab").forEach((tab) => tab.addEventListener("click", () => setTool(tab.dataset.tool)));
+
+      el.themeBtn.addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", next);
+        localStorage.setItem(THEME_KEY, next);
+        updateThemeButton();
+      });
+
+      el.exampleBtn.addEventListener("click", fillExample);
+      el.clearBtn.addEventListener("click", clearInputs);
+
+      [el.refundName, el.refundPrice, el.refundDays, el.refundRound].forEach((input) => input.addEventListener("input", updateRefund));
+      el.refundUsed.addEventListener("input", () => {
+        lastRefundInput = "used";
+        updateRefund();
+      });
+      el.refundRemain.addEventListener("input", () => {
+        lastRefundInput = "remain";
+        updateRefund();
+      });
+      $$(".js-days").forEach((button) => button.addEventListener("click", () => {
+        el.refundDays.value = button.dataset.days;
+        updateRefund();
+      }));
+
+      [el.supplierName, el.purchaseRound].forEach((input) => input.addEventListener("input", updatePurchase));
+      el.addPurchaseItemBtn.addEventListener("click", () => addPurchaseItem({ discount: "1" }));
+      $$(".js-discount-all").forEach((button) => button.addEventListener("click", () => setAllDiscounts(button.dataset.discount)));
+      el.purchaseRows.addEventListener("input", updatePurchase);
+      el.purchaseRows.addEventListener("click", (event) => {
+        const removeButton = event.target.closest(".js-remove-item");
+        if (!removeButton) return;
+        const row = removeButton.closest(".purchase-item");
+        if (purchaseRowElements().length === 1) {
+          row.querySelectorAll("input").forEach((input) => {
+            input.value = input.classList.contains("js-item-discount") ? "1" : "";
+          });
+        } else {
+          row.remove();
+        }
+        updatePurchase();
+      });
+
+      [el.profitName, el.sellPrice, el.costPrice, el.platformRate, el.otherFee, el.targetMargin].forEach((input) => input.addEventListener("input", updateProfit));
+
+      $("#copyRefundBtn").addEventListener("click", () => copyText(el.refundText.value, "说明已复制"));
+      $("#copyPurchaseBtn").addEventListener("click", () => copyText(el.purchaseText.value, "采购记录已复制"));
+      $("#copyProfitBtn").addEventListener("click", () => copyText(el.profitText.value, "利润记录已复制"));
+      $("#saveRefundBtn").addEventListener("click", () => addRecord(currentRefund));
+      $("#savePurchaseBtn").addEventListener("click", () => addRecord(currentPurchase));
+      $("#saveProfitBtn").addEventListener("click", () => addRecord(currentProfit));
+      $("#clearRecordsBtn").addEventListener("click", () => {
+        saveRecords([]);
+        renderRecords();
+        showToast("记录已清空");
+      });
+
+      el.recordList.addEventListener("click", (event) => {
+        const copyButton = event.target.closest("[data-copy]");
+        const deleteButton = event.target.closest("[data-delete]");
+        if (copyButton) {
+          const record = records().find((item) => item.id === Number(copyButton.dataset.copy));
+          if (record) copyText(record.detail, "记录已复制");
+        }
+        if (deleteButton) removeRecord(Number(deleteButton.dataset.delete));
+      });
+    }
+
+    addPurchaseItem({ discount: "1" }, false);
+    bind();
+    updateThemeButton();
+    setTool(localStorage.getItem(TOOL_KEY) || "refund");
+    updateRefund();
+    updatePurchase();
+    updateProfit();
+    renderRecords();
+  </script>
+</body>
+</html>
